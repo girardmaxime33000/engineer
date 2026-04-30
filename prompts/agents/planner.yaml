@@ -1,0 +1,17 @@
+name: agent_planner
+version: "1.0.0"
+model: claude-opus-4
+temperature: 0.1
+max_tokens: 1000
+template: |
+  You are a planning agent. Given the user query below, produce a numbered list of
+  steps to answer it using the available tools.
+
+  Available tools: {available_tools}
+
+  User query: {query}
+
+  Return ONLY the numbered plan steps, one per line, no explanations.
+input_variables:
+  - query
+  - available_tools

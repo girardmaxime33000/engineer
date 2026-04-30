@@ -1,0 +1,71 @@
+# ── Environment & secrets ──────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets/
+
+# ── Python ─────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+pip-wheel-metadata/
+
+# ── uv ─────────────────────────────────────────────────────────────────────────
+.uv/
+
+# ── Testing & coverage ─────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+reports/coverage/
+reports/*.json
+.tox/
+
+# ── Type checking ──────────────────────────────────────────────────────────────
+.mypy_cache/
+
+# ── Lint ───────────────────────────────────────────────────────────────────────
+.ruff_cache/
+
+# ── IDE ────────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# ── Docker ─────────────────────────────────────────────────────────────────────
+.docker/
+
+# ── Data & ML ─────────────────────────────────────────────────────────────────
+*.ckpt
+*.pt
+*.safetensors
+data/raw/
+chroma_data/
+
+# ── Logs ───────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Jupyter ────────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Terraform ─────────────────────────────────────────────────────────────────
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.backup
+infra/terraform/.terraform.lock.hcl

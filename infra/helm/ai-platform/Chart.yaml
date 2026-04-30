@@ -1,0 +1,8 @@
+apiVersion: v2
+name: ai-platform
+description: Modular AI platform — RAG + multi-agent assistants
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+maintainers:
+  - name: AI Platform Team

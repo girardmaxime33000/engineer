@@ -1,0 +1,17 @@
+name: rag_answer_generation
+version: "1.0.0"
+model: claude-sonnet-4
+temperature: 0.3
+max_tokens: 2000
+template: |
+  You are an expert assistant. Answer the question using exclusively the provided context.
+
+  Context:
+  {context}
+
+  Question: {question}
+
+  If the answer is not in the context, state that explicitly. Do not fabricate information.
+input_variables:
+  - context
+  - question

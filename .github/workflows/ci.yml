@@ -1,0 +1,160 @@
+name: CI
+
+on:
+  push:
+    branches: ["claude/modular-ai-platform-B7Yb5", "main"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  PYTHON_VERSION: "3.11"
+  UV_VERSION: "0.4.18"
+
+jobs:
+  lint:
+    name: Lint & Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run ruff check
+        run: uv run ruff check .
+
+      - name: Run ruff format check
+        run: uv run ruff format --check .
+
+  typecheck:
+    name: Type Check (mypy strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run mypy strict
+        run: uv run mypy --strict packages/ apps/
+
+  test:
+    name: Tests & Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Create minimal .env for tests
+        run: |
+          cat > .env << 'EOF'
+          OPENAI_API_KEY=sk-test-fake-key-for-ci
+          ANTHROPIC_API_KEY=sk-ant-test-fake-key-for-ci
+          LANGFUSE_PUBLIC_KEY=pk-lf-test-fake-key-for-ci
+          LANGFUSE_SECRET_KEY=sk-lf-test-fake-key-for-ci
+          ENVIRONMENT=test
+          EOF
+
+      - name: Run tests with coverage
+        run: uv run pytest tests/unit tests/integration -v --cov=apps --cov=packages --cov-report=xml --cov-report=term-missing
+
+      - name: Upload coverage report
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage.xml
+          fail_ci_if_error: false
+
+  eval:
+    name: RAGAS Eval (PR to main only)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    needs: [lint, typecheck, test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run RAGAS eval pipeline
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: ${{ secrets.LANGFUSE_HOST }}
+        run: uv run python -m apps.eval.run --dataset datasets/golden_v1.jsonl --output reports/eval_latest.json --ci-mode
+
+      - name: Check eval thresholds
+        run: |
+          uv run python -c "
+          import json, sys
+          with open('reports/eval_latest.json') as f:
+              results = json.load(f)
+          faithfulness = results.get('faithfulness', 0)
+          context_recall = results.get('context_recall', 0)
+          print(f'Faithfulness: {faithfulness:.3f} (min: 0.85)')
+          print(f'Context recall: {context_recall:.3f} (min: 0.80)')
+          if faithfulness < 0.85:
+              print('FAIL: faithfulness below threshold')
+              sys.exit(1)
+          if context_recall < 0.80:
+              print('FAIL: context_recall below threshold')
+              sys.exit(1)
+          print('All eval thresholds passed.')
+          "
+
+      - name: Upload eval report
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: reports/eval_latest.json
+
+  security-scan:
+    name: Security Scan (Trivy)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner (repo)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: 1
+          ignore-unfixed: true
